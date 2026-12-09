@@ -173,6 +173,12 @@ EOF
         mkdir -p "$ROOT_PREFIX/etc/tskkX"
         cp "$SCRIPT_DIR/.tskkm-update" "$ROOT_PREFIX/etc/tskkX/.tskkm-update"
     fi
+    if [[ -f "$SCRIPT_DIR/tskkm" ]]; then
+        mkdir -p "$ROOT_PREFIX/usr/local/bin"
+        cp "$SCRIPT_DIR/tskkm" "$ROOT_PREFIX/usr/local/bin/tskkm"
+        chmod 755 "$ROOT_PREFIX/usr/local/bin/tskkm"
+        echo "[OS] Installed tskkm CLI to $ROOT_PREFIX/usr/local/bin/tskkm"
+    fi
 
     if [[ -d "$ROOT_PREFIX/etc/grub.d" ]]; then
         ROOT_UUID="$(blkid -s UUID -o value "$ROOT_PART" || true)"

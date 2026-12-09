@@ -202,6 +202,12 @@ EOF
         mkdir -p "$ROOT_DIR/etc/tskk"
         cp "$SCRIPT_DIR/.tskkm-update" "$ROOT_DIR/etc/tskk/.tskkm-update"
     fi
+    if [[ -f "$SCRIPT_DIR/tskkm" ]]; then
+        mkdir -p "$ROOT_DIR/usr/local/bin"
+        cp "$SCRIPT_DIR/tskkm" "$ROOT_DIR/usr/local/bin/tskkm"
+        chmod 755 "$ROOT_DIR/usr/local/bin/tskkm"
+        echo "[OS] Installed tskkm CLI to $ROOT_DIR/usr/local/bin/tskkm"
+    fi
 
     # Add GRUB boot entry if GRUB is installed on the target OS
     if [[ -d "$ROOT_DIR/etc/grub.d" ]]; then

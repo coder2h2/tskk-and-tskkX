@@ -78,7 +78,7 @@ jobs:
           cp uefi/target/aarch64-unknown-uefi/release/tskk-uefi.efi dist/tskk.efi
           (cd daemon && cargo build --release --target aarch64-unknown-linux-musl)
           rustc daemon/pack.rs -o /tmp/tskk_pack && /tmp/tskk_pack && rm /tmp/tskk_pack
-          tar -czf /tmp/tskk-arm64.tar.gz -C . dist/tskk.m dist/tskk.efi install.sh
+          tar -czf /tmp/tskk-arm64.tar.gz -C . dist/tskk.m dist/tskk.efi install.sh .tskkm-update -C .. tskkm
           cat > dist/tskk-install-arm64.sh << 'EOF'
           #!/usr/bin/env bash
           set -euo pipefail
@@ -103,7 +103,7 @@ jobs:
           cp uefi/target/aarch64-unknown-uefi/release/tskkX-uefi.efi dist/tskkX.efi
           (cd daemon && cargo build --release --target aarch64-unknown-linux-musl)
           rustc daemon/pack.rs -o /tmp/tskkx_pack && /tmp/tskkx_pack && rm /tmp/tskkx_pack
-          tar -czf /tmp/tskkx-arm64.tar.gz -C . dist/tskkX.m dist/tskkX.efi install.sh
+          tar -czf /tmp/tskkx-arm64.tar.gz -C . dist/tskkX.m dist/tskkX.efi install.sh .tskkm-update -C .. tskkm
           cat > dist/tskkX-install-arm64.sh << 'EOF'
           #!/usr/bin/env bash
           set -euo pipefail
