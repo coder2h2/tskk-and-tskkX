@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+unset CARGO_TARGET_DIR
 cd "$(dirname "$0")"
 mkdir -p dist
 

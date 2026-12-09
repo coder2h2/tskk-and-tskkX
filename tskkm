@@ -5,9 +5,19 @@ REPO_DIR="${TSKK_REPO:-/home/gideon/tskk}"
 GITHUB_REPO="coder2h2/tskk-and-tskkX"
 RAW_BASE="https://raw.githubusercontent.com/${GITHUB_REPO}/main"
 
+github_repo_for() {
+    case "$1" in
+        tskkZX) echo "coder2h2/tskkZX" ;;
+        *)      echo "coder2h2/tskk-and-tskkX" ;;
+    esac
+}
+
 check_remote_commits() {
     if [[ -d "$REPO_DIR/.git" ]] && command -v git >/dev/null 2>&1; then
         git -C "$REPO_DIR" fetch origin main --quiet 2>/dev/null || true
+    fi
+    if [[ -d "$REPO_DIR/tskkZX/.git" ]] && command -v git >/dev/null 2>&1; then
+        git -C "$REPO_DIR/tskkZX" fetch origin main --quiet 2>/dev/null || true
     fi
 }
 
@@ -35,7 +45,14 @@ get_local_ver() {
 
 get_latest_ver() {
     local ver="$1"
-    if [[ -d "$REPO_DIR/.git" ]] && command -v git >/dev/null 2>&1; then
+    if [[ "$ver" == "tskkZX" && -d "$REPO_DIR/tskkZX/.git" ]] && command -v git >/dev/null 2>&1; then
+        local z_ver
+        z_ver="$(git -C "$REPO_DIR/tskkZX" show "origin/main:.tskkm-update" 2>/dev/null | tr -d ' \t\r\n' || true)"
+        if [[ -n "$z_ver" ]]; then
+            echo "$z_ver"
+            return
+        fi
+    elif [[ -d "$REPO_DIR/.git" ]] && command -v git >/dev/null 2>&1; then
         local remote_ver
         remote_ver="$(git -C "$REPO_DIR" show "origin/main:${ver}/.tskkm-update" 2>/dev/null | tr -d ' \t\r\n' || true)"
         if [[ -n "$remote_ver" ]]; then
@@ -47,8 +64,15 @@ get_latest_ver() {
         tr -d ' \t\r\n' < "$REPO_DIR/$ver/.tskkm-update"
         return
     fi
+    local gh_repo raw_url
+    gh_repo="$(github_repo_for "$ver")"
+    if [[ "$ver" == "tskkZX" ]]; then
+        raw_url="https://raw.githubusercontent.com/${gh_repo}/main/.tskkm-update"
+    else
+        raw_url="https://raw.githubusercontent.com/${gh_repo}/main/${ver}/.tskkm-update"
+    fi
     if command -v curl >/dev/null 2>&1; then
-        curl -fsSL "${RAW_BASE}/${ver}/.tskkm-update" 2>/dev/null | tr -d ' \t\r\n' || echo "unknown"
+        curl -fsSL "$raw_url" 2>/dev/null | tr -d ' \t\r\n' || echo "unknown"
     else
         echo "unknown"
     fi
