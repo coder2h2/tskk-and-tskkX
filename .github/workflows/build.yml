@@ -142,8 +142,14 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="${GITHUB_REF_NAME}"
+          mapfile -t ASSETS < <(find release-assets -type f -name '*.sh')
+          if [[ ${#ASSETS[@]} -eq 0 ]]; then
+            echo "No .sh assets found!"
+            find release-assets
+            exit 1
+          fi
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" release-assets/*.sh --clobber
+            gh release upload "$TAG" "${ASSETS[@]}" --clobber
           else
-            gh release create "$TAG" release-assets/*.sh --title "tskk & tskkX $TAG" --generate-notes
+            gh release create "$TAG" "${ASSETS[@]}" --title "tskk & tskkX $TAG" --generate-notes
           fi
