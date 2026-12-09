@@ -1,10 +1,14 @@
-name: Build tskk & tskkX (x86_64 + ARM64)
+name: Build & Release tskk & tskkX (AMD64 + ARM64)
 
 on:
   push:
     branches: [ main, master ]
+    tags: [ 'v*' ]
   pull_request:
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build-x86_64:
@@ -20,7 +24,7 @@ jobs:
           rustup target add --toolchain nightly x86_64-unknown-none
           rustup target add x86_64-unknown-uefi x86_64-unknown-linux-musl
 
-      - name: Build tskk (x86_64)
+      - name: Build tskk (AMD64)
         run: |
           cd tskk
           mkdir -p dist
@@ -33,7 +37,7 @@ jobs:
           ./make-sh.sh
           mv dist/tskk-install.sh dist/tskk-install-x86_64.sh
 
-      - name: Build tskkX (x86_64)
+      - name: Build tskkX (AMD64)
         run: |
           cd tskkX
           mkdir -p dist
@@ -51,13 +55,7 @@ jobs:
           name: tskk-x86_64
           path: |
             tskk/dist/tskk-install-x86_64.sh
-            tskk/dist/tskk.efi
-            tskk/dist/tskk.k
-            tskk/dist/tskk.m
             tskkX/dist/tskkX-install-x86_64.sh
-            tskkX/dist/tskkX.efi
-            tskkX/dist/tskkX.k
-            tskkX/dist/tskkX.m
 
   build-arm64:
     runs-on: ubuntu-24.04-arm
@@ -125,8 +123,25 @@ jobs:
           name: tskk-arm64
           path: |
             tskk/dist/tskk-install-arm64.sh
-            tskk/dist/tskk.efi
-            tskk/dist/tskk.m
             tskkX/dist/tskkX-install-arm64.sh
-            tskkX/dist/tskkX.efi
-            tskkX/dist/tskkX.m
+
+  release:
+    needs: [build-x86_64, build-arm64]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Publish installers to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" release-assets/*.sh --clobber
+          else
+            gh release create "$TAG" release-assets/*.sh --title "tskk & tskkX $TAG" --generate-notes
+          fi
