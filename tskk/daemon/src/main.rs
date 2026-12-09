@@ -14,8 +14,14 @@ const GAME_TRIGGERS: &[&str] = &[
 ];
 
 const CODE_TRIGGERS: &[&str] = &[
-    "rustc", "cargo", "kotlinc", "clangd", "gcc", "g++", "ld", "lld", "rubyc",
+    "rustc", "cargo", "kotlinc", "clangd", "gcc", "g++", "ld", "lld", "ld.lld", "mold", "rubyc",
 ];
+
+fn is_kernel_thread(proc_path: &Path) -> bool {
+    fs::read(proc_path.join("cmdline"))
+        .map(|b| b.is_empty())
+        .unwrap_or(true)
+}
 
 fn detect_cpu_range() -> Option<String> {
     let cpus = fs::read_dir("/sys/devices/system/cpu")
@@ -90,10 +96,13 @@ fn main() {
                 let fname = entry.file_name();
                 let pid_str = fname.to_string_lossy();
                 if let Ok(pid) = pid_str.parse::<u32>() {
+                    if is_kernel_thread(&entry.path()) {
+                        continue;
+                    }
                     if let Ok(comm) = fs::read_to_string(entry.path().join("comm")) {
                         let c = comm.trim().to_ascii_lowercase();
                         let is_game = GAME_TRIGGERS.iter().any(|t| c.contains(t));
-                        let is_code = CODE_TRIGGERS.iter().any(|t| c.contains(t));
+                        let is_code = CODE_TRIGGERS.iter().any(|t| c == *t);
                         if is_game {
                             detected = "GAMING_ACTIVE";
                         } else if is_code && detected == "READY" {

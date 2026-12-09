@@ -1,5 +1,6 @@
 target/
 **/target/
 tskk/dist/
+tskkX/dist/
 *.iso
 *.log

@@ -108,13 +108,7 @@ pub extern "C" fn kernel_main(multiboot_info_addr: usize) -> ! {
             };
             let cmdline = vmlinuz_mod.cmdline().unwrap_or("quiet");
 
-            let rsdp_addr = if let Some(r2) = boot_info.rsdp_v2_tag() {
-                r2 as *const _ as u64
-            } else if let Some(r1) = boot_info.rsdp_v1_tag() {
-                r1 as *const _ as u64
-            } else {
-                0
-            };
+            let rsdp_addr = 0u64;
 
             if let Some(mem_map) = boot_info.memory_map_tag() {
                 unsafe {

@@ -1,0 +1,169 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+REPO_DIR="${TSKK_REPO:-/home/gideon/tskk}"
+GITHUB_REPO="coder2h2/tskk-and-tskkX"
+RAW_BASE="https://raw.githubusercontent.com/${GITHUB_REPO}/main"
+
+check_remote_commits() {
+    if [[ -d "$REPO_DIR/.git" ]] && command -v git >/dev/null 2>&1; then
+        git -C "$REPO_DIR" fetch origin main --quiet 2>/dev/null || true
+    fi
+}
+
+get_local_ver() {
+    local ver="$1"
+    local ver_file="/etc/${ver}/.tskkm-update"
+    local daemon_bin=""
+    case "$ver" in
+        tskk)   daemon_bin="/usr/local/bin/tskkd" ;;
+        tskkX)  daemon_bin="/usr/local/bin/tskkXd" ;;
+        tskkZX) daemon_bin="/usr/local/bin/tskkZXd" ;;
+    esac
+
+    if [[ -f "$ver_file" ]]; then
+        tr -d ' \t\r\n' < "$ver_file"
+    elif [[ -f "$daemon_bin" || -f "/boot/${ver}.m" || -d "/boot/efi/EFI/${ver}" ]]; then
+        echo "0.0.0"
+    else
+        echo "none"
+    fi
+}
+
+get_latest_ver() {
+    local ver="$1"
+    if [[ -d "$REPO_DIR/.git" ]] && command -v git >/dev/null 2>&1; then
+        local remote_ver
+        remote_ver="$(git -C "$REPO_DIR" show "origin/main:${ver}/.tskkm-update" 2>/dev/null | tr -d ' \t\r\n' || true)"
+        if [[ -n "$remote_ver" ]]; then
+            echo "$remote_ver"
+            return
+        fi
+    fi
+    if [[ -f "$REPO_DIR/$ver/.tskkm-update" ]]; then
+        tr -d ' \t\r\n' < "$REPO_DIR/$ver/.tskkm-update"
+        return
+    fi
+    if command -v curl >/dev/null 2>&1; then
+        curl -fsSL "${RAW_BASE}/${ver}/.tskkm-update" 2>/dev/null | tr -d ' \t\r\n' || echo "unknown"
+    else
+        echo "unknown"
+    fi
+}
+
+format_status() {
+    local ver="$1"
+    local cur latest
+    cur="$(get_local_ver "$ver")"
+    latest="$(get_latest_ver "$ver")"
+
+    if [[ "$cur" == "none" ]]; then
+        echo "not installed (latest: $latest)"
+    elif [[ "$latest" == "unknown" ]]; then
+        echo "installed: $cur (offline)"
+    elif [[ "$cur" != "$latest" ]]; then
+        echo "UPDATE AVAILABLE: $cur -> $latest"
+    else
+        echo "up to date ($cur)"
+    fi
+}
+
+update_version() {
+    local ver="$1"
+    local cur latest arch
+    cur="$(get_local_ver "$ver")"
+    latest="$(get_latest_ver "$ver")"
+    arch="$(uname -m)"
+
+    echo ""
+    echo "[tskkm] $ver: installed=$cur, latest=$latest"
+
+    if [[ -d "$REPO_DIR/.git" ]] && command -v git >/dev/null 2>&1; then
+        echo "[tskkm] Checking for new commits..."
+        git -C "$REPO_DIR" pull --ff-only origin main 2>/dev/null || true
+    fi
+
+    local ver_dir="$REPO_DIR/$ver"
+    local installer="$ver_dir/dist/${ver}-install.sh"
+
+    if [[ -d "$ver_dir" ]]; then
+        if [[ -x "$ver_dir/build.sh" && -x "$ver_dir/make-sh.sh" ]] && command -v cargo >/dev/null 2>&1; then
+            echo "[tskkm] Rebuilding $ver..."
+            (cd "$ver_dir" && ./build.sh && ./make-sh.sh)
+        fi
+        if [[ ! -f "$installer" ]]; then
+            echo "[tskkm] Error: $installer not found."
+            return 1
+        fi
+    else
+        local asset_arch="x86_64"
+        [[ "$arch" == "aarch64" || "$arch" == "arm64" ]] && asset_arch="arm64"
+        local url="https://github.com/${GITHUB_REPO}/releases/latest/download/${ver}-install-${asset_arch}.sh"
+        installer="/tmp/${ver}-install-${asset_arch}.sh"
+        echo "[tskkm] Downloading $url..."
+        if command -v curl >/dev/null 2>&1; then
+            curl -fsSL "$url" -o "$installer"
+        elif command -v wget >/dev/null 2>&1; then
+            wget -qO "$installer" "$url"
+        else
+            echo "[tskkm] Error: neither local repo nor curl/wget found."
+            return 1
+        fi
+        chmod +x "$installer"
+    fi
+
+    if [[ $EUID -ne 0 ]]; then
+        sudo bash "$installer"
+        sudo mkdir -p "/etc/${ver}"
+        echo "$latest" | sudo tee "/etc/${ver}/.tskkm-update" >/dev/null
+    else
+        bash "$installer"
+        mkdir -p "/etc/${ver}"
+        echo "$latest" > "/etc/${ver}/.tskkm-update"
+    fi
+
+    if command -v systemctl >/dev/null 2>&1 && [[ -f "/etc/systemd/system/${ver}.service" ]]; then
+        if [[ $EUID -ne 0 ]]; then
+            sudo systemctl daemon-reload
+            sudo systemctl restart "${ver}.service"
+        else
+            systemctl daemon-reload
+            systemctl restart "${ver}.service"
+        fi
+        echo "[tskkm] Restarted ${ver}.service (now at $latest)"
+    fi
+}
+
+echo "=========================================="
+echo "  tskkm - tskk / tskkX / tskkZX Updater"
+echo "=========================================="
+check_remote_commits
+echo ""
+echo "  1) tskk   (Base)         : $(format_status tskk)"
+echo "  2) tskkX  (Extreme)      : $(format_status tskkX)"
+echo "  3) tskkZX (Zeta Extreme) : $(format_status tskkZX)"
+echo "  4) Update all outdated"
+echo "  q) Quit"
+echo ""
+
+if [[ "${1:-}" == "--status" ]]; then
+    exit 0
+fi
+
+read -rp "Select which version to update [1-4, q]: " CHOICE
+case "$CHOICE" in
+    1) update_version "tskk" ;;
+    2) update_version "tskkX" ;;
+    3) update_version "tskkZX" ;;
+    4)
+        for v in tskk tskkX tskkZX; do
+            cur="$(get_local_ver "$v")"
+            latest="$(get_latest_ver "$v")"
+            if [[ "$cur" != "none" && "$cur" != "$latest" && "$latest" != "unknown" ]]; then
+                update_version "$v"
+            fi
+        done
+        ;;
+    q|Q) echo "Bye."; exit 0 ;;
+    *) echo "Invalid selection."; exit 1 ;;
+esac

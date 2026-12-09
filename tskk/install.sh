@@ -198,6 +198,11 @@ EOF
         fi
     fi
 
+    if [[ -f "$SCRIPT_DIR/.tskkm-update" ]]; then
+        mkdir -p "$ROOT_DIR/etc/tskk"
+        cp "$SCRIPT_DIR/.tskkm-update" "$ROOT_DIR/etc/tskk/.tskkm-update"
+    fi
+
     # Add GRUB boot entry if GRUB is installed on the target OS
     if [[ -d "$ROOT_DIR/etc/grub.d" ]]; then
         ROOT_UUID="$(blkid -s UUID -o value "$ROOT_PART" || true)"
@@ -225,11 +230,11 @@ EOF
         echo "[OS] Added GRUB entry: $ROOT_DIR/etc/grub.d/40_tskk"
 
         if [[ "$ROOT_DIR" == "/" ]]; then
-            if command -v update-grub >/dev/null 2>&1; then
+            if [[ -d /boot/grub ]] && command -v update-grub >/dev/null 2>&1; then
                 update-grub
-            elif command -v grub-mkconfig >/dev/null 2>&1; then
+            elif [[ -d /boot/grub ]] && command -v grub-mkconfig >/dev/null 2>&1; then
                 grub-mkconfig -o /boot/grub/grub.cfg
-            elif command -v grub2-mkconfig >/dev/null 2>&1; then
+            elif [[ -d /boot/grub2 ]] && command -v grub2-mkconfig >/dev/null 2>&1; then
                 grub2-mkconfig -o /boot/grub2/grub.cfg
             fi
         else

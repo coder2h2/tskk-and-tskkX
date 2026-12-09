@@ -8,7 +8,7 @@ fi
 
 OUT="dist/tskk-install.sh"
 TMP_TAR="/tmp/tskk-bundle.tar.gz"
-tar -czf "$TMP_TAR" -C . dist/tskk.k dist/tskk.m dist/tskk.efi install.sh
+tar -czf "$TMP_TAR" -C . dist/tskk.k dist/tskk.m dist/tskk.efi install.sh .tskkm-update
 
 cat > "$OUT" << 'EOF'
 #!/usr/bin/env bash
