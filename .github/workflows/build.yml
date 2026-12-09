@@ -14,7 +14,8 @@ jobs:
   build-x86_64:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository (SHA-256 safe)
+        run: git clone --depth 1 --branch "${{ github.ref_name }}" "https://github.com/${{ github.repository }}.git" .
 
       - name: Install Rust toolchains & musl-tools
         run: |
@@ -60,7 +61,8 @@ jobs:
   build-arm64:
     runs-on: ubuntu-24.04-arm
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository (SHA-256 safe)
+        run: git clone --depth 1 --branch "${{ github.ref_name }}" "https://github.com/${{ github.repository }}.git" .
 
       - name: Install Rust ARM64 targets & musl-tools
         run: |
