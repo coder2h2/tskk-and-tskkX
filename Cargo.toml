@@ -1,0 +1,12 @@
+[package]
+name = "tskk"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "tskk"
+path = "src/main.rs"
+
+[dependencies]
+x86_64 = "0.15"
+multiboot2 = { version = "0.22", default-features = false }
